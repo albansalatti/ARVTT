@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zócalo · Objeto 3D</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 50% 35%, #2a2018 0%, #0e0a07 80%); color: #ede1c5; font-family: Georgia, 'Times New Roman', serif; overflow: hidden; }
+  model-viewer { position: fixed; inset: 0; width: 100%; height: 100%; --poster-color: transparent; background: transparent; }
+  header { position: fixed; left: 0; right: 0; top: 0; padding: max(14px, env(safe-area-inset-top)) 18px 34px; background: linear-gradient(#0e0a07dd, #0e0a0700); pointer-events: none; z-index: 2; }
+  h1 { margin: 0; font-weight: 400; font-size: 22px; letter-spacing: .05em; color: #d6c9ab; text-shadow: 0 2px 10px #000; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 12px 14px max(16px, env(safe-area-inset-bottom)); z-index: 2; }
+  button { font: inherit; font-size: 16px; border: 1px solid #ac673e; background: rgba(44, 32, 25, .92); color: #ede1c5; border-radius: 24px; padding: 11px 20px; cursor: pointer; min-height: 44px; }
+  button:active { background: #ac673e; }
+  #ar { background: #5c6636; border-color: #74823f; }
+  #msg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 30px; font-size: 18px; z-index: 3; }
+  .hint { position: fixed; left: 0; right: 0; bottom: 74px; text-align: center; font-size: 13px; opacity: .6; pointer-events: none; z-index: 1; }
+</style>
+</head>
+<body>
+<header><h1 id="t"></h1></header>
+<model-viewer id="mv" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="1.4" shadow-softness="0.8" exposure="1.05" environment-image="neutral"
+  ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto" ar-placement="floor" interaction-prompt="auto">
+  <div slot="progress-bar"></div>
+</model-viewer>
+<div class="hint" id="hint"></div>
+<div class="bar">
+  <button id="spin"></button>
+  <button id="ar" slot="ar-button" hidden></button>
+</div>
+<div id="msg"></div>
+<script>
+  var L = (navigator.language || 'es').slice(0, 2);
+  var TXT = {
+    es: { spin: 'Girar solo', stop: 'Parar', room: 'Entrar en la sala (realidad aumentada)', ar: 'Ver en mi mesa (realidad aumentada)', hint: 'Arrastra para girar · pellizca para acercar', bad: 'No se encontró el objeto. Pide un código nuevo.', fail: 'No se pudo cargar el modelo.', noar: 'La realidad aumentada necesita una dirección segura (https) o un móvil compatible; aquí puedes verlo y girarlo igualmente.' },
+    en: { spin: 'Auto-rotate', stop: 'Stop', room: 'Step into the room (augmented reality)', ar: 'See it on my table (augmented reality)', hint: 'Drag to turn · pinch to zoom', bad: 'Object not found. Ask for a new code.', fail: 'The model could not be loaded.', noar: 'Augmented reality needs a secure (https) address or a compatible phone; you can still view and turn it here.' },
+    pt: { spin: 'Girar sozinho', stop: 'Parar', room: 'Entrar na sala (realidade aumentada)', ar: 'Ver na minha mesa (realidade aumentada)', hint: 'Arrasta para girar · pinça para aproximar', bad: 'Objeto não encontrado. Pede um código novo.', fail: 'Não foi possível carregar o modelo.', noar: 'A realidade aumentada precisa de um endereço seguro (https) ou de um telemóvel compatível; podes vê-lo e girá-lo na mesma.' }
+  };
+  var T = TXT[L] || TXT.es;
+  var q = new URLSearchParams(location.search);
+  var m = q.get('m'), n = q.get('n') || '';
+  document.documentElement.lang = TXT[L] ? L : 'es';
+  document.title = (n ? n + ' · ' : '') + 'Zócalo';
+  document.getElementById('t').textContent = n;
+  document.getElementById('hint').textContent = T.hint;
+  var msg = document.getElementById('msg');
+  function say(t) { msg.textContent = t; msg.style.display = 'flex'; }
+  // the model must be a file of this same Foundry: a relative path, nothing that leaves the site
+  if (!m || /^[a-z]+:/i.test(m) || m.indexOf('..') >= 0 || !/\.glb$/i.test(m)) { say(T.bad); }
+  else {
+    // served by Foundry the model is relative to Foundry's root; on a public website, to the folder of this page
+    var inFoundry = /(systems|modules)\/zocalo-horror\/viewer\/[^/]*$/;
+    var here = inFoundry.test(location.pathname);
+    var base = location.pathname.replace(here ? inFoundry : /[^/]*$/, '');
+    var mv = document.getElementById('mv');
+    // a room is walked into at its real size; an object is put on the table and can be resized with the fingers
+    if (q.get('s') === 'room') { mv.setAttribute('ar-scale', 'fixed'); T.ar = T.room; }
+    mv.setAttribute('src', base + m.replace(/^\/+/, ''));
+    mv.setAttribute('alt', n);
+    mv.addEventListener('error', function () { say(T.fail); });
+    var spin = document.getElementById('spin');
+    var on = true;
+    function paint() { spin.textContent = on ? T.stop : T.spin; }
+    spin.onclick = function () { on = !on; if (on) mv.setAttribute('auto-rotate', ''); else mv.removeAttribute('auto-rotate'); paint(); };
+    paint();
+    var ar = document.getElementById('ar');
+    ar.textContent = T.ar;
+    mv.addEventListener('load', function () {
+      if (mv.canActivateAR) { ar.hidden = false; ar.onclick = function () { mv.activateAR(); }; }
+      else { document.getElementById('hint').textContent = T.noar; }
+    });
+    var s = document.createElement('script');
+    s.type = 'module';
+    s.src = here ? '../vendor/model-viewer.min.js' : './model-viewer.min.js';
+    document.head.appendChild(s);
+  }
+</script>
+</body>
+</html>
