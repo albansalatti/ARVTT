@@ -13,9 +13,10 @@
   .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 12px 14px max(16px, env(safe-area-inset-bottom)); z-index: 2; }
   button { font: inherit; font-size: 16px; border: 1px solid #ac673e; background: rgba(44, 32, 25, .92); color: #ede1c5; border-radius: 24px; padding: 11px 20px; cursor: pointer; min-height: 44px; }
   button:active { background: #ac673e; }
-  #ar { background: #5c6636; border-color: #74823f; }
+  #ar { background: #5c6636; border-color: #74823f; position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 108px); transform: translateX(-50%); white-space: nowrap; max-width: 92vw; font-size: 15px; }
+  model-viewer:not(:defined) > button { display: none; }
   #msg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; text-align: center; padding: 30px; font-size: 18px; z-index: 3; }
-  .hint { position: fixed; left: 0; right: 0; bottom: 74px; text-align: center; font-size: 13px; opacity: .6; pointer-events: none; z-index: 1; }
+  .hint { position: fixed; left: 0; right: 0; padding: 0 14px; bottom: 74px; text-align: center; font-size: 13px; opacity: .6; pointer-events: none; z-index: 1; }
 </style>
 </head>
 <body>
@@ -23,19 +24,19 @@
 <model-viewer id="mv" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="1.4" shadow-softness="0.8" exposure="1.05" environment-image="neutral"
   ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto" ar-placement="floor" interaction-prompt="auto">
   <div slot="progress-bar"></div>
+  <button id="ar" slot="ar-button"></button>
 </model-viewer>
 <div class="hint" id="hint"></div>
 <div class="bar">
   <button id="spin"></button>
-  <button id="ar" slot="ar-button" hidden></button>
 </div>
 <div id="msg"></div>
 <script>
   var L = (navigator.language || 'es').slice(0, 2);
   var TXT = {
-    es: { spin: 'Girar solo', stop: 'Parar', room: 'Entrar en la sala (realidad aumentada)', ar: 'Ver en mi mesa (realidad aumentada)', hint: 'Arrastra para girar · pellizca para acercar', bad: 'No se encontró el objeto. Pide un código nuevo.', fail: 'No se pudo cargar el modelo.', noar: 'La realidad aumentada necesita una dirección segura (https) o un móvil compatible; aquí puedes verlo y girarlo igualmente.' },
-    en: { spin: 'Auto-rotate', stop: 'Stop', room: 'Step into the room (augmented reality)', ar: 'See it on my table (augmented reality)', hint: 'Drag to turn · pinch to zoom', bad: 'Object not found. Ask for a new code.', fail: 'The model could not be loaded.', noar: 'Augmented reality needs a secure (https) address or a compatible phone; you can still view and turn it here.' },
-    pt: { spin: 'Girar sozinho', stop: 'Parar', room: 'Entrar na sala (realidade aumentada)', ar: 'Ver na minha mesa (realidade aumentada)', hint: 'Arrasta para girar · pinça para aproximar', bad: 'Objeto não encontrado. Pede um código novo.', fail: 'Não foi possível carregar o modelo.', noar: 'A realidade aumentada precisa de um endereço seguro (https) ou de um telemóvel compatível; podes vê-lo e girá-lo na mesma.' }
+    es: { spin: 'Girar solo', stop: 'Parar', room: 'Entrar en la sala (realidad aumentada)', ar: 'Ver en mi mesa (realidad aumentada)', hint: 'Arrastra para girar · pellizca para acercar', bad: 'No se encontró el objeto. Pide un código nuevo.', fail: 'No se pudo cargar el modelo.', noar: 'Para la realidad aumentada abre esta página en Safari (iPhone) o en Chrome (Android), en un móvil compatible.' },
+    en: { spin: 'Auto-rotate', stop: 'Stop', room: 'Step into the room (augmented reality)', ar: 'See it on my table (augmented reality)', hint: 'Drag to turn · pinch to zoom', bad: 'Object not found. Ask for a new code.', fail: 'The model could not be loaded.', noar: 'For augmented reality open this page in Safari (iPhone) or Chrome (Android), on a compatible phone.' },
+    pt: { spin: 'Girar sozinho', stop: 'Parar', room: 'Entrar na sala (realidade aumentada)', ar: 'Ver na minha mesa (realidade aumentada)', hint: 'Arrasta para girar · pinça para aproximar', bad: 'Objeto não encontrado. Pede um código novo.', fail: 'Não foi possível carregar o modelo.', noar: 'Para a realidade aumentada abre esta página no Safari (iPhone) ou no Chrome (Android), num telemóvel compatível.' }
   };
   var T = TXT[L] || TXT.es;
   var q = new URLSearchParams(location.search);
@@ -64,11 +65,10 @@
     function paint() { spin.textContent = on ? T.stop : T.spin; }
     spin.onclick = function () { on = !on; if (on) mv.setAttribute('auto-rotate', ''); else mv.removeAttribute('auto-rotate'); paint(); };
     paint();
-    var ar = document.getElementById('ar');
-    ar.textContent = T.ar;
+    document.getElementById('ar').textContent = T.ar;
+    // the viewer shows the button by itself when the phone can do it: it takes a moment to know, so the warning waits too
     mv.addEventListener('load', function () {
-      if (mv.canActivateAR) { ar.hidden = false; ar.onclick = function () { mv.activateAR(); }; }
-      else { document.getElementById('hint').textContent = T.noar; }
+      setTimeout(function () { if (!mv.canActivateAR) document.getElementById('hint').textContent = T.noar; }, 2500);
     });
     var s = document.createElement('script');
     s.type = 'module';
