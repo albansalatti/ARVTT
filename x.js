@@ -52,15 +52,17 @@
   };
   function buzz(p) { if (navigator.vibrate) try { navigator.vibrate(p); } catch (e) { /* not on this phone */ } }
 
-  var player = null;
-  function quiet() { if (window.speechSynthesis) speechSynthesis.cancel(); if (player) { player.pause(); player = null; } }
+  var player = null, turn = 0;
+  /* cancelling makes the phone say it has finished: the count stops it from going on to the next sentence */
+  function quiet() { turn++; if (window.speechSynthesis) speechSynthesis.cancel(); if (player) { player.pause(); player = null; } }
   /** A recording if there is one; if not, the phone's own voice reads the sentences one by one. */
   function speak(d, onLine, done) {
     quiet();
     if (file(d.au)) { player = new Audio(file(d.au)); player.onended = done; player.onerror = done; player.play().catch(done); if (onLine) onLine(d.say || ''); return; }
     var lines = String(d.say || '').split('\n').filter(function (x) { return x.trim(); });
-    var i = 0;
+    var i = 0, mine = turn;
     function next() {
+      if (mine !== turn) return;
       if (i >= lines.length) return done && done();
       var line = lines[i++];
       if (onLine) onLine(line);
@@ -85,13 +87,19 @@
     }).catch(refused);
   }
 
+  /* the phone must not fall asleep in the middle of it */
+  function awake() { if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(function () {}); }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) awake(); });
+
+  function art(name, cls) { var i = el('img', cls); i.src = 'ar/' + name + '.webp'; i.alt = ''; return i; }
+
   var d = decode();
   if (!d) { add(app, el('p', '', T.bad)); return; }
   document.title = (d.t ? d.t + ' · ' : '') + 'Zócalo';
 
   function cover(fn) {
     reset();
-    add(app, el('h1', '', d.t || ''), d.hint && d.k !== 'lente' ? el('p', '', d.hint) : null, btn(T.start, 'go', function () { audio(); if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance('')); fn(); }));
+    add(app, el('h1', '', d.t || ''), d.hint && d.k !== 'lente' ? el('p', '', d.hint) : null, btn(T.start, 'go', function () { awake(); audio(); if (window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance('')); fn(); }));
   }
 
   /* ================================================================ the call */
@@ -100,7 +108,7 @@
     function stopRing() { clearInterval(ring); buzz(0); }
     function incoming() {
       reset('center ringing');
-      add(app, el('div', 'avatar', '☎'), el('h1', '', d.from || T.unknown), el('p', '', T.ringing),
+      add(app, art('llamada', 'avatar'), el('h1', '', d.from || T.unknown), el('p', '', T.ringing),
         add(el('div', 'row'), btn(T.decline, 'no', function () { stopRing(); ended(); }), btn(T.answer, 'go', function () { stopRing(); talking(); })));
       var bell = function () { for (var i = 0; i < 12; i++) { tone(1480, i * .075, .07, .22, 'square'); tone(1210, i * .075 + .037, .06, .16, 'square'); } buzz([600, 300, 600]); };
       bell(); ring = setInterval(bell, 2400);
@@ -109,7 +117,7 @@
       reset();
       var clock = el('small', '', '0:00'), line = el('p', ''), s = 0;
       timer = setInterval(function () { s++; clock.textContent = Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }, 1000);
-      add(app, el('div', 'avatar', '☎'), el('h1', '', d.from || T.unknown), clock, line, add(el('div', 'row'), btn(T.hang, 'no', ended)));
+      add(app, art('llamada', 'avatar'), el('h1', '', d.from || T.unknown), clock, line, add(el('div', 'row'), btn(T.hang, 'no', ended)));
       noise(0, .5, .12, 1500, .7); // the hiss of an old line
       speak(d, d.sub ? function (x) { line.textContent = x; } : null, function () { setTimeout(function () { if (document.body.contains(clock)) ended(); }, 900); });
     }
@@ -126,7 +134,9 @@
   function tresD() {
     var room = d.k === 'sala', spots = d.spots || [], found = {}, mv = document.createElement('model-viewer'), card = null;
     reset('layer');
-    var count = el('small', '', ''), top = add(el('div', 'top'), el('h1', '', d.t || ''), count);
+    var count = el('small', '', ''), credit = el('small', 'credit', ''), top = add(el('div', 'top'), el('h1', '', d.t || ''), count, credit);
+    // the author and licence the model carries: most free models ask for them to be shown
+    if (file(d.m)) fetch(file(d.m) + '.txt').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { credit.textContent = t; }).catch(function () {});
     var hint = add(el('div', 'bottom'), el('small', '', room ? T.room : T.drag));
     var tally = function () { count.textContent = spots.length ? T.found + ': ' + Object.keys(found).length + ' / ' + spots.length : ''; };
     mv.setAttribute('camera-controls', ''); mv.setAttribute('environment-image', 'neutral'); mv.setAttribute('shadow-intensity', '1.2');
