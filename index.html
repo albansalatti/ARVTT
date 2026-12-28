@@ -10,6 +10,7 @@
   model-viewer { position: fixed; inset: 0; width: 100%; height: 100%; --poster-color: transparent; background: transparent; }
   header { position: fixed; left: 0; right: 0; top: 0; padding: max(14px, env(safe-area-inset-top)) 18px 34px; background: linear-gradient(#0e0a07dd, #0e0a0700); pointer-events: none; z-index: 2; }
   h1 { margin: 0; font-weight: 400; font-size: 22px; letter-spacing: .05em; color: #d6c9ab; text-shadow: 0 2px 10px #000; }
+  #cr { display: block; font-size: 11px; opacity: .65; margin-top: 3px; }
   .bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; padding: 12px 14px max(16px, env(safe-area-inset-bottom)); z-index: 2; }
   button { font: inherit; font-size: 16px; border: 1px solid #ac673e; background: rgba(44, 32, 25, .92); color: #ede1c5; border-radius: 24px; padding: 11px 20px; cursor: pointer; min-height: 44px; }
   button:active { background: #ac673e; }
@@ -20,7 +21,7 @@
 </style>
 </head>
 <body>
-<header><h1 id="t"></h1></header>
+<header><h1 id="t"></h1><small id="cr"></small></header>
 <model-viewer id="mv" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="1.4" shadow-softness="0.8" exposure="1.05" environment-image="neutral"
   ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto" ar-placement="floor" interaction-prompt="auto" min-camera-orbit="auto 0deg auto" max-camera-orbit="auto 180deg auto">
   <div slot="progress-bar"></div>
@@ -73,6 +74,8 @@
     if (q.get('s') === 'room') { mv.setAttribute('ar-scale', 'fixed'); T.ar = T.room; }
     mv.setAttribute('src', base + m.replace(/^\/+/, ''));
     mv.setAttribute('alt', n);
+    // the author and licence of a model that asks to be named, published next to it (scripts/publicar-3d.mjs)
+    fetch(mv.getAttribute('src') + '.txt').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { document.getElementById('cr').textContent = t; }).catch(function () {});
     mv.addEventListener('error', function () { say(T.fail); });
     var spin = document.getElementById('spin');
     var on = q.get('s') !== 'room';
