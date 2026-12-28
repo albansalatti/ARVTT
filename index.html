@@ -77,6 +77,11 @@
     // the author and licence of a model that asks to be named, published next to it (scripts/publicar-3d.mjs)
     fetch(mv.getAttribute('src') + '.txt').then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) { document.getElementById('cr').textContent = t; }).catch(function () {});
     mv.addEventListener('error', function () { say(T.fail); });
+    // without https (the viewer on the Keeper's computer) Android opens augmented reality and drops out at once: not offered there
+    if (!window.isSecureContext) {
+      mv.setAttribute('ar-modes', 'quick-look');
+      T.noar = { es: 'Con la dirección del ordenador se puede mirar y girar; para la realidad aumentada usa la web pública.', en: 'With the computer address you can look and turn; for augmented reality use the public website.', pt: 'Com o endereço do computador podes ver e girar; para a realidade aumentada usa o site público.' }[TXT[L] ? L : 'es'];
+    }
     var spin = document.getElementById('spin');
     var on = q.get('s') !== 'room';
     if (!on) {
