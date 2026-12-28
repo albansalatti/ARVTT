@@ -22,7 +22,7 @@
 <body>
 <header><h1 id="t"></h1></header>
 <model-viewer id="mv" camera-controls touch-action="pan-y" auto-rotate shadow-intensity="1.4" shadow-softness="0.8" exposure="1.05" environment-image="neutral"
-  ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto" ar-placement="floor" interaction-prompt="auto">
+  ar ar-modes="webxr scene-viewer quick-look" ar-scale="auto" ar-placement="floor" interaction-prompt="auto" min-camera-orbit="auto 0deg auto" max-camera-orbit="auto 180deg auto">
   <div slot="progress-bar"></div>
   <button id="ar" slot="ar-button"></button>
 </model-viewer>
@@ -32,6 +32,20 @@
 </div>
 <div id="msg"></div>
 <script>
+  function standInside(mv) {
+    var c = mv.getBoundingBoxCenter(), d = mv.getDimensions(), eye = c.y - d.y / 2 + d.y * 0.4, down = null;
+    var set = { 'min-camera-orbit': 'auto 20deg 0m', 'max-camera-orbit': 'auto 160deg 0.01m', 'camera-orbit': '0deg 90deg 0.01m', 'min-field-of-view': '30deg', 'max-field-of-view': '100deg', 'field-of-view': '80deg', 'camera-target': c.x + 'm ' + eye + 'm ' + c.z + 'm', 'orbit-sensitivity': '-0.35', 'interaction-prompt': 'none', 'disable-pan': '', 'disable-tap': '', 'touch-action': 'none' };
+    for (var k in set) mv.setAttribute(k, set[k]);
+    if (mv.updateComplete) mv.updateComplete.then(function () { mv.jumpCameraToGoal(); });
+    mv.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY }; });
+    mv.addEventListener('pointerup', function (e) {
+      var from = down; down = null;
+      if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6) return;
+      var hit = mv.positionAndNormalFromPoint(e.clientX, e.clientY);
+      if (!hit || hit.normal.y < 0.7 || hit.position.y > eye - d.y * 0.2) return;
+      mv.setAttribute('camera-target', hit.position.x + 'm ' + eye + 'm ' + hit.position.z + 'm');
+    });
+  }
   var L = (navigator.language || 'es').slice(0, 2);
   var TXT = {
     es: { spin: 'Girar solo', stop: 'Parar', room: 'Entrar en la sala (realidad aumentada)', ar: 'Ver en mi mesa (realidad aumentada)', hint: 'Arrastra para girar · pellizca para acercar', bad: 'No se encontró el objeto. Pide un código nuevo.', fail: 'No se pudo cargar el modelo.', noar: 'Para la realidad aumentada abre esta página en Safari (iPhone) o en Chrome (Android), en un móvil compatible.' },
@@ -61,7 +75,15 @@
     mv.setAttribute('alt', n);
     mv.addEventListener('error', function () { say(T.fail); });
     var spin = document.getElementById('spin');
-    var on = true;
+    var on = q.get('s') !== 'room';
+    if (!on) {
+      // a room is seen from inside: a drag looks around, a tap on the floor walks there (see tools/models/inside.ts)
+      spin.hidden = true;
+      mv.removeAttribute('auto-rotate');
+      mv.addEventListener('load', function () { standInside(mv); }, { once: true });
+      T.hint = { es: 'Arrastra para mirar · toca el suelo para avanzar', en: 'Drag to look · tap the floor to walk', pt: 'Arrasta para olhar · toca no chão para avançar' }[TXT[L] ? L : 'es'];
+      document.getElementById('hint').textContent = T.hint;
+    }
     function paint() { spin.textContent = on ? T.stop : T.spin; }
     spin.onclick = function () { on = !on; if (on) mv.setAttribute('auto-rotate', ''); else mv.removeAttribute('auto-rotate'); paint(); };
     paint();
